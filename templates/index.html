@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>灯油配達管理システム - 郡山市</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+            background: #f0f4f8;
+            color: #1a202c;
+            line-height: 1.6;
+        }
+        header {
+            background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { font-size: 1.4rem; }
+        header .location { font-size: 0.9rem; opacity: 0.8; }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #e53e3e;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-left: 0.5rem;
+            cursor: pointer;
+        }
+        .badge.zero { background: #48bb78; }
+        nav {
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            gap: 0;
+        }
+        nav button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 0.95rem;
+            color: #4a5568;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        nav button.active {
+            color: #2d3748;
+            border-bottom-color: #3182ce;
+            font-weight: 600;
+        }
+        nav button:hover { background: #f7fafc; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: #2d3748;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+        }
+
+        /* Status cards */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 1rem;
+        }
+        .status-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 1.25rem;
+            border-left: 4px solid #48bb78;
+        }
+        .status-card.warning { border-left-color: #ed8936; }
+        .status-card.critical { border-left-color: #e53e3e; animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+            50% { box-shadow: 0 1px 12px rgba(229,62,62,0.3); }
+        }
+        .status-card .name { font-weight: 600; font-size: 1.05rem; }
+        .status-card .info { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.9rem; }
+        .status-card .info dt { color: #718096; }
+        .status-card .info dd { font-weight: 500; text-align: right; }
+        .status-card .alert-badge {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+        .alert-badge.ok { background: #c6f6d5; color: #276749; }
+        .alert-badge.warning { background: #fefcbf; color: #975a16; }
+        .alert-badge.critical { background: #fed7d7; color: #9b2c2c; }
+
+        /* Tank gauge */
+        .tank-gauge {
+            width: 100%;
+            height: 20px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+        .tank-gauge .fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s;
+        }
+        .tank-gauge .fill.ok { background: linear-gradient(90deg, #48bb78, #38a169); }
+        .tank-gauge .fill.warning { background: linear-gradient(90deg, #ed8936, #dd6b20); }
+        .tank-gauge .fill.critical { background: linear-gradient(90deg, #e53e3e, #c53030); }
+
+        /* Forms */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; }
+        .form-group label { font-size: 0.85rem; color: #4a5568; font-weight: 500; }
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #3182ce;
+            box-shadow: 0 0 0 3px rgba(49,130,206,0.1);
+        }
+        .btn {
+            padding: 0.5rem 1.25rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #3182ce; color: white; }
+        .btn-primary:hover { background: #2c5282; }
+        .btn-danger { background: #e53e3e; color: white; }
+        .btn-danger:hover { background: #c53030; }
+        .btn-success { background: #38a169; color: white; }
+        .btn-success:hover { background: #2f855a; }
+        .btn-sm { padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th, td { padding: 0.6rem 0.75rem; text-align: left; }
+        th { background: #f7fafc; color: #4a5568; font-weight: 600; border-bottom: 2px solid #e2e8f0; }
+        td { border-bottom: 1px solid #edf2f7; }
+        tr:hover td { background: #f7fafc; }
+
+        /* Alert list */
+        .alert-item {
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .alert-item.critical { background: #fff5f5; border: 1px solid #feb2b2; }
+        .alert-item.warning { background: #fffff0; border: 1px solid #fefcbf; }
+        .alert-item .alert-msg { flex: 1; }
+        .alert-item .alert-time { font-size: 0.8rem; color: #a0aec0; margin-left: 1rem; white-space: nowrap; }
+        .alert-item.read { opacity: 0.5; }
+
+        /* Weather chart */
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        .weather-day {
+            text-align: center;
+            padding: 0.5rem;
+            background: #f7fafc;
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+        .weather-day .temp {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        .weather-day .temp.cold { color: #3182ce; }
+        .weather-day .temp.mild { color: #38a169; }
+        .weather-day .temp.warm { color: #dd6b20; }
+        .weather-day .date-label { color: #718096; margin-top: 0.25rem; }
+        .weather-day .consumption { color: #e53e3e; font-weight: 500; font-size: 0.75rem; margin-top: 0.25rem; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .status-grid { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            nav { overflow-x: auto; }
+            nav button { white-space: nowrap; padding: 0.6rem 1rem; font-size: 0.85rem; }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #a0aec0;
+        }
+        .empty-state p { font-size: 1.1rem; }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #a0aec0;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>灯油配達管理システム</h1>
+            <div class="location">福島県郡山市</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+            <span id="alert-indicator" style="cursor:pointer;" onclick="switchTab('alerts')">
+                アラート <span class="badge zero" id="alert-count">0</span>
+            </span>
+        </div>
+    </header>
+
+    <nav>
+        <button class="active" onclick="switchTab('dashboard')">ダッシュボード</button>
+        <button onclick="switchTab('customers')">顧客管理</button>
+        <button onclick="switchTab('deliveries')">配達記録</button>
+        <button onclick="switchTab('alerts')">アラート</button>
+        <button onclick="switchTab('weather')">気温・消費予測</button>
+    </nav>
+
+    <div class="container">
+        <!-- Dashboard Tab -->
+        <div id="tab-dashboard" class="tab-content active">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h2 style="font-size:1.2rem;">配達状況一覧</h2>
+                <button class="btn btn-primary" onclick="refreshDashboard()">更新</button>
+            </div>
+            <div id="status-grid" class="status-grid">
+                <div class="loading">読み込み中...</div>
+            </div>
+        </div>
+
+        <!-- Customer Tab -->
+        <div id="tab-customers" class="tab-content">
+            <div class="card">
+                <h2>顧客登録</h2>
+                <form id="customer-form" onsubmit="createCustomer(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>氏名 *</label>
+                            <input type="text" id="c-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>住所 *</label>
+                            <input type="text" id="c-address" required>
+                        </div>
+                        <div class="form-group">
+                            <label>電話番号</label>
+                            <input type="text" id="c-phone">
+                        </div>
+                        <div class="form-group">
+                            <label>タンク容量 (L)</label>
+                            <input type="number" id="c-capacity" value="90" min="1" max="1000" step="1">
+                        </div>
+                    </div>
+                    <div style="margin-top:1rem;">
+                        <button type="submit" class="btn btn-primary">登録</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card">
+                <h2>顧客一覧</h2>
+                <div id="customer-table-container">
+                    <div class="loading">読み込み中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Delivery Tab -->
+        <div id="tab-deliveries" class="tab-content">
+            <div class="card">
+                <h2>配達記録登録</h2>
+                <form id="delivery-form" onsubmit="createDelivery(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>顧客 *</label>
+                            <select id="d-customer" required>
+                                <option value="">選択してください</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>配達日 *</label>
+                            <input type="date" id="d-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>配達量 (L) *</label>
+                            <input type="number" id="d-quantity" required min="1" max="1000" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label>備考</label>
+                            <input type="text" id="d-notes">
+                        </div>
+                    </div>
+                    <div style="margin-top:1rem;">
+                        <button type="submit" class="btn btn-primary">登録</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card">
+                <h2>配達履歴</h2>
+                <div id="delivery-table-container">
+                    <div class="loading">読み込み中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Tab -->
+        <div id="tab-alerts" class="tab-content">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h2 style="font-size:1.2rem;">アラート一覧</h2>
+                <button class="btn btn-success" onclick="runAlertCheck()">アラートチェック実行</button>
+            </div>
+            <div id="alerts-container">
+                <div class="loading">読み込み中...</div>
+            </div>
+        </div>
+
+        <!-- Weather Tab -->
+        <div id="tab-weather" class="tab-content">
+            <div class="card">
+                <h2>郡山市の気温 (過去14日間)</h2>
+                <div id="weather-recent" class="weather-grid">
+                    <div class="loading">読み込み中...</div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>天気予報 (今後7日間) と予測消費量</h2>
+                <div id="weather-forecast" class="weather-grid">
+                    <div class="loading">読み込み中...</div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>気温と灯油消費量の関係</h2>
+                <div id="consumption-chart" style="overflow-x:auto;">
+                    <div class="loading">読み込み中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% raw %}
+    <script>
+        // ── API helpers ──
+        async function api(url, options = {}) {
+            const resp = await fetch(url, {
+                headers: { 'Content-Type': 'application/json' },
+                ...options,
+            });
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                throw new Error(err.detail || `API Error: ${resp.status}`);
+            }
+            return resp.json();
+        }
+
+        // ── Tab switching ──
+        function switchTab(name) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            document.querySelectorAll('nav button').forEach(btn => {
+                if (btn.textContent.includes({
+                    dashboard: 'ダッシュボード', customers: '顧客管理',
+                    deliveries: '配達記録', alerts: 'アラート', weather: '気温'
+                }[name] || '')) btn.classList.add('active');
+            });
+            // Load data for the tab
+            if (name === 'dashboard') refreshDashboard();
+            else if (name === 'customers') loadCustomers();
+            else if (name === 'deliveries') loadDeliveries();
+            else if (name === 'alerts') loadAlerts();
+            else if (name === 'weather') loadWeather();
+        }
+
+        // ── Dashboard ──
+        async function refreshDashboard() {
+            const grid = document.getElementById('status-grid');
+            grid.innerHTML = '<div class="loading">読み込み中...</div>';
+            try {
+                const statuses = await api('/api/status');
+                if (statuses.length === 0) {
+                    grid.innerHTML = '<div class="empty-state"><p>顧客が登録されていません。<br>「顧客管理」タブから登録してください。</p></div>';
+                    return;
+                }
+                grid.innerHTML = statuses.map(s => {
+                    const level = s.alert_level;
+                    const capacity = s.tank_capacity_liters || 90;
+                    const remaining = s.estimated_remaining_liters;
+                    const pct = remaining != null ? Math.max(0, Math.min(100, (remaining / capacity) * 100)) : 0;
+                    return `
+                    <div class="status-card ${level}">
+                        <div class="name">${esc(s.customer_name)}
+                            <span class="alert-badge ${level}">${{ok:'正常',warning:'注意',critical:'緊急'}[level]}</span>
+                        </div>
+                        <div class="tank-gauge"><div class="fill ${level}" style="width:${pct}%"></div></div>
+                        <dl class="info">
+                            <dt>残量</dt><dd>${remaining != null ? remaining.toFixed(1) + ' L' : '-'}</dd>
+                            <dt>タンク容量</dt><dd>${capacity} L</dd>
+                            <dt>前回配達</dt><dd>${s.last_delivery_date || '-'}</dd>
+                            <dt>前回配達量</dt><dd>${s.last_delivery_liters != null ? s.last_delivery_liters + ' L' : '-'}</dd>
+                            <dt>空予測日</dt><dd>${s.estimated_empty_date || '-'}</dd>
+                            <dt>残り日数</dt><dd>${s.days_until_empty != null ? s.days_until_empty + '日' : '-'}</dd>
+                            <dt>消費量/日</dt><dd>${s.daily_consumption_rate != null ? s.daily_consumption_rate + ' L' : '-'}</dd>
+                        </dl>
+                    </div>`;
+                }).join('');
+            } catch (e) {
+                grid.innerHTML = `<div class="empty-state"><p>エラー: ${esc(e.message)}</p></div>`;
+            }
+        }
+
+        // ── Customers ──
+        async function loadCustomers() {
+            try {
+                const customers = await api('/api/customers');
+                const container = document.getElementById('customer-table-container');
+                if (customers.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><p>顧客が登録されていません</p></div>';
+                    return;
+                }
+                container.innerHTML = `<table>
+                    <thead><tr><th>氏名</th><th>住所</th><th>電話番号</th><th>タンク容量</th><th>操作</th></tr></thead>
+                    <tbody>${customers.map(c => `<tr>
+                        <td>${esc(c.name)}</td>
+                        <td>${esc(c.address)}</td>
+                        <td>${esc(c.phone || '-')}</td>
+                        <td>${c.tank_capacity_liters} L</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="deleteCustomer(${c.id})">削除</button></td>
+                    </tr>`).join('')}</tbody>
+                </table>`;
+                // Also update delivery customer dropdown
+                updateCustomerDropdown(customers);
+            } catch (e) {
+                document.getElementById('customer-table-container').innerHTML = `<p>エラー: ${esc(e.message)}</p>`;
+            }
+        }
+
+        function updateCustomerDropdown(customers) {
+            const sel = document.getElementById('d-customer');
+            const current = sel.value;
+            sel.innerHTML = '<option value="">選択してください</option>' +
+                customers.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+            if (current) sel.value = current;
+        }
+
+        async function createCustomer(e) {
+            e.preventDefault();
+            try {
+                await api('/api/customers', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        name: document.getElementById('c-name').value,
+                        address: document.getElementById('c-address').value,
+                        phone: document.getElementById('c-phone').value || null,
+                        tank_capacity_liters: parseFloat(document.getElementById('c-capacity').value),
+                    }),
+                });
+                document.getElementById('customer-form').reset();
+                document.getElementById('c-capacity').value = '90';
+                loadCustomers();
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        async function deleteCustomer(id) {
+            if (!confirm('この顧客を削除しますか？配達記録も全て削除されます。')) return;
+            try {
+                await api(`/api/customers/${id}`, { method: 'DELETE' });
+                loadCustomers();
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        // ── Deliveries ──
+        async function loadDeliveries() {
+            try {
+                // Ensure dropdown is populated
+                const customers = await api('/api/customers');
+                updateCustomerDropdown(customers);
+
+                const deliveries = await api('/api/deliveries');
+                const container = document.getElementById('delivery-table-container');
+                if (deliveries.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><p>配達記録がありません</p></div>';
+                    return;
+                }
+                container.innerHTML = `<table>
+                    <thead><tr><th>配達日</th><th>顧客</th><th>配達量</th><th>備考</th><th>操作</th></tr></thead>
+                    <tbody>${deliveries.map(d => `<tr>
+                        <td>${d.delivery_date}</td>
+                        <td>${esc(d.customer_name)}</td>
+                        <td>${d.quantity_liters} L</td>
+                        <td>${esc(d.notes || '-')}</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="deleteDelivery(${d.id})">削除</button></td>
+                    </tr>`).join('')}</tbody>
+                </table>`;
+            } catch (e) {
+                document.getElementById('delivery-table-container').innerHTML = `<p>エラー: ${esc(e.message)}</p>`;
+            }
+        }
+
+        async function createDelivery(e) {
+            e.preventDefault();
+            try {
+                await api('/api/deliveries', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        customer_id: parseInt(document.getElementById('d-customer').value),
+                        delivery_date: document.getElementById('d-date').value,
+                        quantity_liters: parseFloat(document.getElementById('d-quantity').value),
+                        notes: document.getElementById('d-notes').value || null,
+                    }),
+                });
+                document.getElementById('delivery-form').reset();
+                setDefaultDate();
+                loadDeliveries();
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        async function deleteDelivery(id) {
+            if (!confirm('この配達記録を削除しますか？')) return;
+            try {
+                await api(`/api/deliveries/${id}`, { method: 'DELETE' });
+                loadDeliveries();
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        // ── Alerts ──
+        async function loadAlerts() {
+            try {
+                const alerts = await api('/api/alerts');
+                const container = document.getElementById('alerts-container');
+                if (alerts.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><p>アラートはありません</p></div>';
+                    return;
+                }
+                container.innerHTML = alerts.map(a => `
+                    <div class="alert-item ${a.alert_type} ${a.is_read ? 'read' : ''}">
+                        <div class="alert-msg">${esc(a.message)}</div>
+                        <div class="alert-time">${a.created_at}</div>
+                        ${!a.is_read ? `<button class="btn btn-sm" style="margin-left:0.5rem;" onclick="markRead(${a.id})">既読</button>` : ''}
+                    </div>
+                `).join('');
+                updateAlertBadge(alerts.filter(a => !a.is_read).length);
+            } catch (e) {
+                document.getElementById('alerts-container').innerHTML = `<p>エラー: ${esc(e.message)}</p>`;
+            }
+        }
+
+        async function runAlertCheck() {
+            try {
+                const result = await api('/api/alerts/check', { method: 'POST' });
+                loadAlerts();
+                if (result.count > 0) {
+                    alert(`${result.count}件の新しいアラートが生成されました。`);
+                } else {
+                    alert('新しいアラートはありませんでした。');
+                }
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        async function markRead(id) {
+            try {
+                await api(`/api/alerts/${id}/read`, { method: 'PUT' });
+                loadAlerts();
+            } catch (e) {
+                alert('エラー: ' + e.message);
+            }
+        }
+
+        function updateAlertBadge(count) {
+            const badge = document.getElementById('alert-count');
+            badge.textContent = count;
+            badge.className = 'badge' + (count === 0 ? ' zero' : '');
+        }
+
+        // ── Weather ──
+        function tempClass(t) {
+            if (t < 5) return 'cold';
+            if (t < 15) return 'mild';
+            return 'warm';
+        }
+
+        function consumptionFromTemp(t) {
+            if (t >= 20) return 0;
+            if (t >= 15) return ((20 - t) * 0.2);
+            if (t >= 10) return (1.0 + (15 - t) * 0.3);
+            if (t >= 5)  return (2.5 + (10 - t) * 0.4);
+            if (t >= 0)  return (4.5 + (5 - t) * 0.4);
+            if (t >= -5) return (6.5 + (0 - t) * 0.4);
+            return (8.5 + (-5 - t) * 0.3);
+        }
+
+        async function loadWeather() {
+            try {
+                const [recent, forecast] = await Promise.all([
+                    api('/api/weather/recent'),
+                    api('/api/weather/forecast'),
+                ]);
+
+                document.getElementById('weather-recent').innerHTML = recent.map(d => {
+                    const dt = new Date(d.date);
+                    const label = `${dt.getMonth()+1}/${dt.getDate()}`;
+                    return `<div class="weather-day">
+                        <div class="temp ${tempClass(d.avg_temp)}">${d.avg_temp.toFixed(1)}°</div>
+                        <div class="date-label">${label}</div>
+                        <div class="consumption">${consumptionFromTemp(d.avg_temp).toFixed(1)}L/日</div>
+                    </div>`;
+                }).join('');
+
+                document.getElementById('weather-forecast').innerHTML = forecast.map(d => {
+                    const dt = new Date(d.date);
+                    const label = `${dt.getMonth()+1}/${dt.getDate()}`;
+                    return `<div class="weather-day" style="background:#edf2f7;">
+                        <div class="temp ${tempClass(d.avg_temp)}">${d.avg_temp.toFixed(1)}°</div>
+                        <div class="date-label">${label}</div>
+                        <div class="consumption">${consumptionFromTemp(d.avg_temp).toFixed(1)}L/日</div>
+                    </div>`;
+                }).join('');
+
+                // Consumption model chart
+                const model = await api('/api/weather/consumption-model');
+                const maxC = Math.max(...model.map(m => m.consumption_liters));
+                document.getElementById('consumption-chart').innerHTML = `
+                    <div style="display:flex;align-items:flex-end;gap:2px;height:200px;padding:1rem 0;">
+                        ${model.map(m => {
+                            const h = maxC > 0 ? (m.consumption_liters / maxC) * 160 : 0;
+                            const color = m.temperature < 5 ? '#3182ce' : m.temperature < 15 ? '#38a169' : '#ed8936';
+                            return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:18px;">
+                                <div style="font-size:0.65rem;color:#718096;margin-bottom:2px;">${m.consumption_liters}</div>
+                                <div style="width:80%;height:${h}px;background:${color};border-radius:2px 2px 0 0;"></div>
+                                <div style="font-size:0.6rem;color:#a0aec0;margin-top:2px;writing-mode:vertical-rl;">${m.temperature}°</div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                    <div style="text-align:center;font-size:0.8rem;color:#718096;">← 低温（消費多） ｜ 高温（消費少） →</div>`;
+            } catch (e) {
+                document.getElementById('weather-recent').innerHTML = `<p>エラー: ${esc(e.message)}</p>`;
+            }
+        }
+
+        // ── Utilities ──
+        function esc(s) {
+            const div = document.createElement('div');
+            div.textContent = s;
+            return div.innerHTML;
+        }
+
+        function setDefaultDate() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('d-date').value = today;
+        }
+
+        // ── Init ──
+        async function init() {
+            setDefaultDate();
+            refreshDashboard();
+            // Load initial alert count
+            try {
+                const alerts = await api('/api/alerts?active_only=true');
+                updateAlertBadge(alerts.length);
+            } catch (_) {}
+        }
+
+        init();
+    </script>
+    {% endraw %}
+</body>
+</html>
